@@ -40,7 +40,7 @@ type Config struct {
 	Timeout time.Duration
 	/* Pagination params: WaitTimeSecs,  MaxRowsInBuffer, MaxRowsPerPage
 	Pagination: critical conditions for each HTTP request to return (before all remaining result is ready to return)
-	Related docs:https://databend.rs/doc/integrations/api/rest#query-request
+	Related docs: https://docs.databend.com/developer/apis/http#execute-query
 	*/
 	WaitTimeSecs    int64
 	MaxRowsInBuffer int64

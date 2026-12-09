@@ -1,7 +1,6 @@
 # Golang Driver
 
-Databend Golang driver access databend distributions or databend cloud through [REST API]
-{https://databend.rs/doc/integrations/api/rest}.
+Databend Golang driver access databend distributions or databend cloud through [REST API](https://docs.databend.com/developer/apis/http).
 
 ## Connecting
 
