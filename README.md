@@ -50,6 +50,7 @@ way.
   <img width="1084" alt="image" src="https://user-images.githubusercontent.com/7600925/201461064-d503cfb3-43e0-4c7c-b270-2898452ebc8e.png">
 
 - username/password - auth credentials that you can get from databend cloud connect page as above
+- private_key_file - use key-pair authentication instead of a password, see [key-pair authentication](docs/connection.md#key-pair-authentication)
 - database - select the current default database
 
 ## Query Result Transport

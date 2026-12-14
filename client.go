@@ -27,6 +27,7 @@ type AuthMethod string
 const (
 	AuthMethodUserPassword AuthMethod = "userPassword"
 	AuthMethodAccessToken  AuthMethod = "accessToken"
+	AuthMethodKeyPair      AuthMethod = "keyPair"
 )
 
 type RequestType int
@@ -114,6 +115,7 @@ type APIClient struct {
 
 	statsTracker      QueryStatsTracker
 	accessTokenLoader AccessTokenLoader
+	keyPairAuth       *keyPairAuth
 
 	WaitTimeSeconds      int64
 	MaxRowsInBuffer      int64
@@ -340,6 +342,7 @@ func NewAPIClientFromConfig(cfg *Config) *APIClient {
 		routeHint:       randRouteHint(),
 
 		accessTokenLoader: initAccessTokenLoader(cfg),
+		keyPairAuth:       initKeyPairAuth(cfg),
 		statsTracker:      cfg.StatsTracker,
 
 		WaitTimeSeconds:      cfg.WaitTimeSecs,
@@ -362,6 +365,13 @@ func initAccessTokenLoader(cfg *Config) AccessTokenLoader {
 		return NewStaticAccessTokenLoader(cfg.AccessToken)
 	}
 	return nil
+}
+
+func initKeyPairAuth(cfg *Config) *keyPairAuth {
+	if cfg.PrivateKeyFile == "" {
+		return nil
+	}
+	return newKeyPairAuth(cfg.User, cfg.PrivateKeyFile)
 }
 
 func (c *APIClient) doRequest(ctx context.Context, method, path string, req interface{}, needSticky bool, resp interface{}, respHeaders *http.Header) error {
@@ -476,6 +486,9 @@ func (c *APIClient) makeURL(path string, args ...interface{}) string {
 }
 
 func (c *APIClient) authMethod() AuthMethod {
+	if c.keyPairAuth != nil {
+		return AuthMethodKeyPair
+	}
 	if c.user != "" {
 		return AuthMethodUserPassword
 	}
@@ -523,6 +536,13 @@ func (c *APIClient) makeHeaders(ctx context.Context) (http.Header, error) {
 			return nil, errors.Wrap(err, "failed to load access token")
 		}
 		headers.Set(Authorization, fmt.Sprintf("Bearer %s", accessToken))
+	case AuthMethodKeyPair:
+		token, err := c.keyPairAuth.token(time.Now())
+		if err != nil {
+			return nil, errors.Wrap(err, "failed to create key-pair token")
+		}
+		headers.Set(Authorization, fmt.Sprintf("Bearer %s", token))
+		headers.Set(DatabendAuthMethodHeader, authMethodKeyPairValue)
 	default:
 		return nil, errors.New("no user password or access token")
 	}
