@@ -36,6 +36,11 @@ type Config struct {
 	AccessTokenFile   string // path to file containing access token, it can be used to rotate access token
 	AccessTokenLoader AccessTokenLoader
 
+	// PrivateKeyFile is the path to a PEM-encoded private key (RSA, ECDSA P-256/P-384
+	// or Ed25519) for key-pair authentication. It takes precedence over Password and
+	// access tokens, and requires User.
+	PrivateKeyFile string
+
 	Host    string
 	Timeout time.Duration
 	/* Pagination params: WaitTimeSecs,  MaxRowsInBuffer, MaxRowsPerPage
@@ -120,6 +125,9 @@ func (cfg *Config) FormatDSN() string {
 	}
 	if cfg.AccessTokenFile != "" {
 		query.Set("access_token_file", cfg.AccessTokenFile)
+	}
+	if cfg.PrivateKeyFile != "" {
+		query.Set("private_key_file", cfg.PrivateKeyFile)
 	}
 	if cfg.Timeout != 0 {
 		query.Set("timeout", cfg.Timeout.String())
@@ -225,6 +233,8 @@ func (cfg *Config) AddParams(params map[string]string) (err error) {
 			cfg.AccessToken = v
 		case "access_token_file":
 			cfg.AccessTokenFile = v
+		case "private_key_file":
+			cfg.PrivateKeyFile = v
 		case "sslmode":
 			cfg.SSLMode = v
 		case "enable_otel":
