@@ -302,6 +302,21 @@ func formatArrowColumnValue(desc *TypeDesc, column arrow.Array, rowIdx int, loca
 		}
 	}
 
+	// Match JSON's fixed scale instead of GetOneForMarshal's general format.
+	if desc != nil && desc.Name == "Decimal" {
+		if typ, ok := column.DataType().(arrow.DecimalType); ok && typ.GetScale() >= 0 {
+			scale := typ.GetScale()
+			switch a := column.(type) {
+			case *arrowarray.Decimal64:
+				return a.Value(rowIdx).ToString(scale), nil
+			case *arrowarray.Decimal128:
+				return a.Value(rowIdx).ToString(scale), nil
+			case *arrowarray.Decimal256:
+				return a.Value(rowIdx).ToString(scale), nil
+			}
+		}
+	}
+
 	marshaled, ok := column.(marshaledArrowArray)
 	if !ok {
 		return "", fmt.Errorf("arrow column does not support row materialization: %T", column)
