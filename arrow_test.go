@@ -191,6 +191,33 @@ func TestDecodeArrowResponseMaterializesNullTypeAsNil(t *testing.T) {
 	assert.Nil(t, decoded.typedRows[0][0])
 }
 
+func TestArrowDecimalPreservesScale(t *testing.T) {
+	for _, tc := range []struct {
+		typ  arrow.DecimalType
+		text string
+	}{
+		{&arrow.Decimal64Type{Precision: 10, Scale: 4}, "123.4500"},
+		{&arrow.Decimal64Type{Precision: 10, Scale: 4}, "0.0000"},
+		{&arrow.Decimal128Type{Precision: 38, Scale: 8}, "-0.00000001"},
+		{&arrow.Decimal128Type{Precision: 38, Scale: 0}, "99999999999999999999999999999999999999"},
+		{&arrow.Decimal256Type{Precision: 76, Scale: 38}, "12345678901234567890123456789012345678.98765432109876543210987654321098765430"},
+	} {
+		t.Run(tc.text, func(t *testing.T) {
+			field := arrow.Field{Name: "d", Type: tc.typ, Nullable: true}
+			builder := arrowarray.NewRecordBuilder(memory.DefaultAllocator, arrow.NewSchema([]arrow.Field{field}, nil))
+			defer builder.Release()
+			require.NoError(t, builder.Field(0).AppendValueFromString(tc.text))
+			builder.Field(0).AppendNull()
+			record := builder.NewRecord()
+			defer record.Release()
+
+			rows, err := arrowRecordToRows(record, nil, nil)
+			require.NoError(t, err)
+			assert.Equal(t, [][]driver.Value{{tc.text}, {nil}}, rows)
+		})
+	}
+}
+
 func TestDecodeArrowResponseMaterializesTimestampTZ(t *testing.T) {
 	loc := time.FixedZone("", -8*3600)
 	input := time.Date(2025, 1, 16, 2, 1, 26, 739219000, loc)
