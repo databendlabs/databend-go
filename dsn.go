@@ -77,6 +77,10 @@ type Config struct {
 	UserAgent string
 
 	loginConfigured bool
+
+	// Headers are sent with every request. They do not replace the headers the driver sets itself,
+	// such as Authorization or X-Databend-Query-ID.
+	Headers map[string]string
 }
 
 // NewConfig creates a new config with default values

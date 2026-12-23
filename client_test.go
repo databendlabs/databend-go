@@ -777,3 +777,22 @@ func TestStickyNodeLostArrowTransport(t *testing.T) {
 	assert.ErrorIs(t, err, ErrSessionInvalidated)
 	assert.Equal(t, 1, requests)
 }
+
+func TestMakeHeadersConfigured(t *testing.T) {
+	cfg := NewConfig()
+	cfg.AccessToken = "abc"
+	cfg.Headers = map[string]string{
+		"X-Custom":                   "v1",
+		"Authorization":              "Basic overridden",
+		"X-DATABEND-TASK-OWNER-ROLE": "r1",
+	}
+	c := NewAPIClientFromConfig(cfg)
+	cfg.Headers["X-Custom"] = "changed after the client is created"
+
+	headers, err := c.makeHeaders(context.Background())
+	assert.Nil(t, err)
+	assert.Equal(t, "v1", headers.Get("X-Custom"))
+	assert.Equal(t, "r1", headers.Get("X-Databend-Task-Owner-Role"))
+	// Headers can not replace the headers of the driver.
+	assert.Equal(t, "Bearer abc", headers.Get("Authorization"))
+}
