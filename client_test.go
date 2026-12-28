@@ -14,6 +14,7 @@ import (
 	"os"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -776,6 +777,47 @@ func TestStickyNodeLostArrowTransport(t *testing.T) {
 	_, err = c.startQuery(context.Background(), "select 1", queryTransportArrow)
 	assert.ErrorIs(t, err, ErrSessionInvalidated)
 	assert.Equal(t, 1, requests)
+}
+
+func TestConfiguredHeadersOnAPIRequests(t *testing.T) {
+	var mu sync.Mutex
+	var seen []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "v1", r.Header.Get("X-Custom"))
+		mu.Lock()
+		seen = append(seen, r.URL.Path)
+		mu.Unlock()
+		w.Header().Set(contentType, jsonMediaType)
+		switch r.URL.Path {
+		case "/v1/session/login":
+			w.Header().Set(DatabendSessionIDHeader, "test-session")
+			fmt.Fprint(w, `{}`)
+		case "/v1/query":
+			fmt.Fprint(w, `{"id":"q","next_uri":"/v1/query/q/page/1"}`)
+		case "/v1/query/q/page/1":
+			fmt.Fprint(w, `{"id":"q","final_uri":"/v1/query/q/final"}`)
+		case "/v1/query/q/final", "/v1/session/logout":
+			w.WriteHeader(http.StatusOK)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	cfg := testHTTPConfig(t, server.URL)
+	cfg.Headers = map[string]string{"X-Custom": "v1"}
+	client := NewAPIClientFromConfig(cfg)
+	ctx := context.Background()
+	resp, err := client.StartQuery(ctx, "SELECT 1")
+	require.NoError(t, err)
+	resp, err = client.PollQuery(ctx, resp.NextURI)
+	require.NoError(t, err)
+	require.NoError(t, client.CloseQuery(ctx, resp))
+	require.NoError(t, client.Logout(ctx))
+	mu.Lock()
+	defer mu.Unlock()
+	require.Equal(t, []string{
+		"/v1/session/login", "/v1/query", "/v1/query/q/page/1", "/v1/query/q/final", "/v1/session/logout",
+	}, seen)
 }
 
 func TestMakeHeadersConfigured(t *testing.T) {

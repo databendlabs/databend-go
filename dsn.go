@@ -78,8 +78,9 @@ type Config struct {
 
 	loginConfigured bool
 
-	// Headers are sent with every request. They do not replace the headers the driver sets itself,
-	// such as Authorization or X-Databend-Query-ID.
+	// Headers are copied when the API client is created and sent on Databend API
+	// requests, not on presigned storage requests. Use custom header names only;
+	// headers set by the driver itself take precedence.
 	Headers map[string]string
 }
 
