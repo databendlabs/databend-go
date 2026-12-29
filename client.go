@@ -116,6 +116,7 @@ type APIClient struct {
 	statsTracker      QueryStatsTracker
 	accessTokenLoader AccessTokenLoader
 	keyPairAuth       *keyPairAuth
+	headers           map[string]string
 
 	WaitTimeSeconds      int64
 	MaxRowsInBuffer      int64
@@ -344,6 +345,7 @@ func NewAPIClientFromConfig(cfg *Config) *APIClient {
 		accessTokenLoader: initAccessTokenLoader(cfg),
 		keyPairAuth:       initKeyPairAuth(cfg),
 		statsTracker:      cfg.StatsTracker,
+		headers:           maps.Clone(cfg.Headers),
 
 		WaitTimeSeconds:      cfg.WaitTimeSecs,
 		MaxRowsInBuffer:      cfg.MaxRowsInBuffer,
@@ -500,6 +502,9 @@ func (c *APIClient) authMethod() AuthMethod {
 
 func (c *APIClient) makeHeaders(ctx context.Context) (http.Header, error) {
 	headers := http.Header{}
+	for k, v := range c.headers {
+		headers.Set(k, v)
+	}
 	headers.Set(WarehouseRoute, "warehouse")
 	pkgVersion := strings.TrimSpace(version)
 	userAgent := c.userAgent

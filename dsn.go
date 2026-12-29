@@ -77,6 +77,11 @@ type Config struct {
 	UserAgent string
 
 	loginConfigured bool
+
+	// Headers are copied when the API client is created and sent on Databend API
+	// requests, not on presigned storage requests. Use custom header names only;
+	// headers set by the driver itself take precedence.
+	Headers map[string]string
 }
 
 // NewConfig creates a new config with default values
